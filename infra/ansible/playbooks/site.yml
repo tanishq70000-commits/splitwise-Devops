@@ -1,0 +1,45 @@
+---
+- name: Apply baseline configuration to all nodes
+  hosts: all
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../group_vars/all/vars.yml
+    - ../group_vars/all/vault.yml
+  roles:
+    - role: common
+      tags: [common]
+
+- name: Deploy application stack and monitoring agent on app-server
+  hosts: app
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../group_vars/all/vars.yml
+    - ../group_vars/all/vault.yml
+    - ../group_vars/app.yml
+  roles:
+    - role: nodejs
+      tags: [node, nodejs]
+    - role: node_api
+      tags: [node, node_api]
+    - role: django_admin
+      tags: [django, django_admin]
+    - role: frontend
+      tags: [frontend]
+    - role: nginx
+      tags: [nginx]
+    - role: nrpe
+      tags: [nrpe]
+
+- name: Deploy Nagios monitoring system on monitor-server
+  hosts: monitor
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../group_vars/all/vars.yml
+    - ../group_vars/all/vault.yml
+    - ../group_vars/monitor.yml
+  roles:
+    - role: nagios
+      tags: [nagios]

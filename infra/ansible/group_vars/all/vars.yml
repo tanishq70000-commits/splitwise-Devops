@@ -1,0 +1,32 @@
+---
+# Environment settings
+environment_name: production
+system_timezone: "UTC"
+swap_file_size_gb: 1
+swap_swappiness: 10
+
+# Deployment directories and user
+app_user: splitwise
+app_group: splitwise
+app_root_dir: /opt/splitwise
+repo_url: "" # Leave empty to sync from local workspace, or set to git clone URL
+
+# Application ports and internal endpoints
+node_port: 3001
+django_port: 8000
+nginx_port: 80
+
+# Domain and Let's Encrypt (optional)
+domain_name: ""
+certbot_admin_email: "admin@example.com"
+
+# Secrets (populated from vault.yml or passed as extra-vars)
+database_url: "{{ vault_database_url | default('postgresql://neondb_owner:npg_fUFQPbc5L3He@ep-fancy-union-be16dyxl-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require') }}"
+jwt_secret: "{{ vault_jwt_secret | default('splitwise_super_secure_jwt_prod_secret_2026_xyz') }}"
+django_secret_key: "{{ vault_django_secret_key | default('django-insecure-prod-splitwise-key-change-in-production-2026-key') }}"
+nagios_admin_password: "{{ vault_nagios_admin_password | default('SplitwiseNagios2026!') }}"
+
+# Monitoring Contacts & Alerts
+nagios_admin_user: "nagiosadmin"
+nagios_admin_email: "alert-ops@example.com"
+slack_webhook_url: ""

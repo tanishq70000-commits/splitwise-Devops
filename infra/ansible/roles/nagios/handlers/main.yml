@@ -1,0 +1,19 @@
+---
+- name: Validate nagios configuration
+  ansible.builtin.command: nagios4 -v /etc/nagios4/nagios.cfg
+  changed_when: false
+
+- name: Restart nagios4
+  ansible.builtin.service:
+    name: nagios4
+    state: restarted
+
+- name: Reload apache2
+  ansible.builtin.service:
+    name: apache2
+    state: reloaded
+
+- name: Restart apache2
+  ansible.builtin.service:
+    name: apache2
+    state: restarted

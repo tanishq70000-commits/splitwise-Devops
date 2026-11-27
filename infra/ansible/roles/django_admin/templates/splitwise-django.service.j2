@@ -1,0 +1,19 @@
+[Unit]
+Description=Splitwise Django Admin and Analytics Service (Gunicorn)
+After=network.target
+
+[Service]
+Type=simple
+User={{ app_user }}
+Group={{ app_group }}
+WorkingDirectory={{ app_root_dir }}/django-admin
+EnvironmentFile=/etc/splitwise/django.env
+ExecStart={{ app_root_dir }}/django-admin/venv/bin/gunicorn core.wsgi:application --bind 127.0.0.1:{{ django_port | default(8000) }} --workers 2 --timeout 60
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=splitwise-django
+
+[Install]
+WantedBy=multi-user.target

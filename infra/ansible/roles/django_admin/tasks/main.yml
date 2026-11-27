@@ -1,0 +1,103 @@
+---
+- name: Install Python and database build dependencies
+  ansible.builtin.apt:
+    name:
+      - python3-venv
+      - python3-pip
+      - python3-dev
+      - libpq-dev
+    state: present
+
+- name: Copy django-admin from local monorepo (when repo_url is not set)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../../django-admin"
+    dest: "{{ app_root_dir }}/"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+  when: repo_url is not defined or repo_url == ""
+  notify: Restart splitwise-django
+
+- name: Ensure correct ownership on django-admin directory
+  ansible.builtin.file:
+    path: "{{ app_root_dir }}/django-admin"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    recurse: true
+
+- name: Create Python virtual environment for Django
+  ansible.builtin.command: python3 -m venv {{ app_root_dir }}/django-admin/venv
+  args:
+    creates: "{{ app_root_dir }}/django-admin/venv/bin/activate"
+  become_user: "{{ app_user }}"
+
+- name: Upgrade pip in Django virtual environment
+  ansible.builtin.pip:
+    virtualenv: "{{ app_root_dir }}/django-admin/venv"
+    name:
+      - pip
+      - setuptools
+      - wheel
+    state: latest
+  become_user: "{{ app_user }}"
+
+- name: Install Django application dependencies from requirements.txt
+  ansible.builtin.pip:
+    virtualenv: "{{ app_root_dir }}/django-admin/venv"
+    requirements: "{{ app_root_dir }}/django-admin/requirements.txt"
+  become_user: "{{ app_user }}"
+  notify: Restart splitwise-django
+
+- name: Deploy Django environment configuration file
+  ansible.builtin.template:
+    src: django.env.j2
+    dest: /etc/splitwise/django.env
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0600'
+  notify: Restart splitwise-django
+
+- name: Ensure Django staticfiles directory exists
+  ansible.builtin.file:
+    path: "{{ app_root_dir }}/django-admin/staticfiles"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+
+- name: Run Django collectstatic
+  ansible.builtin.command: "{{ app_root_dir }}/django-admin/venv/bin/python manage.py collectstatic --noinput"
+  args:
+    chdir: "{{ app_root_dir }}/django-admin"
+  become_user: "{{ app_user }}"
+  environment:
+    DATABASE_URL: "{{ database_url }}"
+    DJANGO_SECRET_KEY: "{{ django_secret_key }}"
+    DEBUG: "False"
+
+- name: Run Django database migrations (auth, sessions, admin tables only)
+  ansible.builtin.command: "{{ app_root_dir }}/django-admin/venv/bin/python manage.py migrate --noinput"
+  args:
+    chdir: "{{ app_root_dir }}/django-admin"
+  become_user: "{{ app_user }}"
+  environment:
+    DATABASE_URL: "{{ database_url }}"
+    DJANGO_SECRET_KEY: "{{ django_secret_key }}"
+    DEBUG: "False"
+
+- name: Deploy splitwise-django systemd service unit
+  ansible.builtin.template:
+    src: splitwise-django.service.j2
+    dest: /etc/systemd/system/splitwise-django.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart splitwise-django
+
+- name: Enable and start splitwise-django service
+  ansible.builtin.systemd:
+    name: splitwise-django
+    state: started
+    enabled: true
+    daemon_reload: true

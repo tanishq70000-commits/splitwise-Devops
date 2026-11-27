@@ -1,0 +1,48 @@
+# ===== NODE-API =====
+node-api/node_modules/
+node-api/dist/
+node-api/build/
+node-api/.env
+node-api/src/generated/
+
+# ===== DJANGO-ADMIN =====
+django-admin/venv/
+django-admin/__pycache__/
+django-admin/**/__pycache__/
+django-admin/*.pyc
+django-admin/.env
+django-admin/db.sqlite3
+django-admin/staticfiles/
+
+# ===== SPL-FRONTEND =====
+spl-frontend/node_modules/
+spl-frontend/dist/
+
+# ===== INFRASTRUCTURE & AUTOMATION =====
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+terraform.tfvars
+
+# Ansible
+infra/ansible/inventory/hosts.ini
+infra/ansible/group_vars/all/vault.yml
+*.retry
+
+# SSH Keys and Certs
+*.pem
+*.key
+*.pub.local
+
+# ===== LOGS =====
+*.log
+npm-debug.log*
+
+# ===== OS & EDITORS =====
+.DS_Store
+.idea/
+.vscode/
+~$*
+

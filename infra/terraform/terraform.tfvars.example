@@ -1,0 +1,21 @@
+# Copy this file to terraform.tfvars and fill in your details:
+# cp terraform.tfvars.example terraform.tfvars
+
+aws_region      = "ap-south-1"
+environment     = "production"
+
+# Replace with your actual public IP address followed by /32 (e.g., "198.51.100.25/32")
+# You can check your IP using: curl https://checkip.amazonaws.com
+admin_cidr      = "0.0.0.0/0"
+
+# Path to your SSH public key that will be added to the EC2 instances
+public_key_path = "~/.ssh/id_rsa.pub"
+key_name        = "splitwise-deployer-key"
+
+# Instance sizes (t3.micro is AWS Free Tier eligible)
+app_instance_type     = "t3.micro"
+monitor_instance_type = "t3.micro"
+root_volume_size      = 20
+
+# Optional custom domain for Nginx / SSL Let's Encrypt
+domain_name     = ""

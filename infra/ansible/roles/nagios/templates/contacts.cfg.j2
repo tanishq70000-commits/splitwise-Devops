@@ -1,0 +1,11 @@
+# Managed by Ansible - Splitwise Nagios Slack Notification Commands
+
+define command {
+    command_name    notify-host-by-slack
+    command_line    /usr/local/bin/nagios_slack_notify.sh "HOST $NOTIFICATIONTYPE$: Host $HOSTNAME$ is $HOSTSTATE$ ($HOSTOUTPUT$)"
+}
+
+define command {
+    command_name    notify-service-by-slack
+    command_line    /usr/local/bin/nagios_slack_notify.sh "SERVICE $NOTIFICATIONTYPE$: $SERVICEDESC$ on $HOSTNAME$ is $SERVICESTATE$ ($SERVICEOUTPUT$)"
+}

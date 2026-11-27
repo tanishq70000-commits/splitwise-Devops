@@ -1,0 +1,56 @@
+---
+- name: Install NRPE server and Nagios monitoring plugins
+  ansible.builtin.apt:
+    name:
+      - nagios-nrpe-server
+      - nagios-plugins-basic
+      - nagios-plugins-standard
+      - monitoring-plugins
+    state: present
+
+- name: Deploy custom memory check plugin
+  ansible.builtin.copy:
+    src: check_mem.sh
+    dest: /usr/lib/nagios/plugins/check_mem
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Ensure NRPE configuration directory exists
+  ansible.builtin.file:
+    path: /etc/nagios/nrpe.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Update allowed_hosts in nrpe.cfg with monitor-server IP
+  ansible.builtin.lineinfile:
+    path: /etc/nagios/nrpe.cfg
+    regexp: '^allowed_hosts='
+    line: "allowed_hosts=127.0.0.1,::1,{{ hostvars['monitor-server']['private_ip'] | default(hostvars['monitor-server']['ansible_default_ipv4']['address'] | default('127.0.0.1')) }}"
+    state: present
+  notify: Restart nagios-nrpe-server
+
+- name: Ensure include_dir is active in nrpe.cfg
+  ansible.builtin.lineinfile:
+    path: /etc/nagios/nrpe.cfg
+    regexp: '^include_dir=/etc/nagios/nrpe.d/'
+    line: "include_dir=/etc/nagios/nrpe.d/"
+    state: present
+  notify: Restart nagios-nrpe-server
+
+- name: Deploy Splitwise custom NRPE commands
+  ansible.builtin.template:
+    src: splitwise_nrpe.cfg.j2
+    dest: /etc/nagios/nrpe.d/splitwise.cfg
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart nagios-nrpe-server
+
+- name: Ensure nagios-nrpe-server is enabled and running
+  ansible.builtin.service:
+    name: nagios-nrpe-server
+    state: started
+    enabled: true

@@ -1,0 +1,20 @@
+[Unit]
+Description=Splitwise Node.js API Service
+After=network.target
+
+[Service]
+Type=simple
+User={{ app_user }}
+Group={{ app_group }}
+WorkingDirectory={{ app_root_dir }}/node-api
+EnvironmentFile=/etc/splitwise/node.env
+ExecStart=/usr/bin/node dist/index.js
+Restart=always
+RestartSec=5
+LimitNOFILE=65536
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=splitwise-node
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,48 @@
+---
+- name: Copy spl-frontend from local monorepo (when repo_url is not set)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../../spl-frontend"
+    dest: "{{ app_root_dir }}/"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+  when: repo_url is not defined or repo_url == ""
+
+- name: Ensure correct ownership on spl-frontend directory
+  ansible.builtin.file:
+    path: "{{ app_root_dir }}/spl-frontend"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    recurse: true
+
+- name: Ensure web destination directory exists
+  ansible.builtin.file:
+    path: /var/www/splitwise
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: '0755'
+
+- name: Install frontend npm dependencies
+  ansible.builtin.command: npm ci
+  args:
+    chdir: "{{ app_root_dir }}/spl-frontend"
+  become_user: "{{ app_user }}"
+
+- name: Build frontend production bundle with VITE_API_URL=/api/v1
+  ansible.builtin.command: npm run build
+  args:
+    chdir: "{{ app_root_dir }}/spl-frontend"
+  become_user: "{{ app_user }}"
+  environment:
+    VITE_API_URL: "/api/v1"
+
+- name: Deploy frontend build artifacts to web root
+  ansible.builtin.copy:
+    src: "{{ app_root_dir }}/spl-frontend/dist/"
+    dest: /var/www/splitwise/
+    remote_src: true
+    owner: www-data
+    group: www-data
+    mode: '0755'

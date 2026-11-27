@@ -1,0 +1,57 @@
+---
+- name: Install Nginx web server
+  ansible.builtin.apt:
+    name:
+      - nginx
+    state: present
+
+- name: Remove default Nginx site configuration
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+- name: Deploy Splitwise Nginx virtual host configuration
+  ansible.builtin.template:
+    src: splitwise.conf.j2
+    dest: /etc/nginx/sites-available/splitwise.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - Test nginx configuration
+    - Reload nginx
+
+- name: Enable Splitwise Nginx site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/splitwise.conf
+    dest: /etc/nginx/sites-enabled/splitwise.conf
+    state: link
+  notify:
+    - Test nginx configuration
+    - Reload nginx
+
+- name: Ensure Nginx is running and enabled
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
+
+- name: Install Certbot if domain_name is provided
+  ansible.builtin.apt:
+    name:
+      - certbot
+      - python3-certbot-nginx
+    state: present
+  when: domain_name is defined and domain_name != ""
+
+- name: Obtain Let's Encrypt SSL certificate
+  ansible.builtin.command: >
+    certbot --nginx -d {{ domain_name }}
+    --non-interactive --agree-tos
+    --email {{ certbot_admin_email | default('admin@example.com') }}
+    --redirect
+  args:
+    creates: "/etc/letsencrypt/live/{{ domain_name }}/fullchain.pem"
+  when: domain_name is defined and domain_name != ""
+  notify: Reload nginx

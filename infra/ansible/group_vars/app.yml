@@ -1,0 +1,5 @@
+---
+# Variables specific to the App Server
+role_name: "app-server"
+frontend_build_dir: "/opt/splitwise/spl-frontend"
+frontend_web_root: "/var/www/splitwise"

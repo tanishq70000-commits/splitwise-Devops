@@ -1,0 +1,16 @@
+# Example Ansible inventory.
+# When running `terraform apply`, infra/ansible/inventory/hosts.ini is generated automatically.
+
+[app]
+app-server ansible_host=13.232.100.10 ansible_user=ubuntu private_ip=10.0.1.50
+
+[monitor]
+monitor-server ansible_host=13.232.100.20 ansible_user=ubuntu private_ip=10.0.1.60
+
+[all:children]
+app
+monitor
+
+[all:vars]
+ansible_python_interpreter=/usr/bin/python3
+ansible_ssh_common_args='-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'

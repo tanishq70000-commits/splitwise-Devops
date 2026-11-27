@@ -1,0 +1,106 @@
+---
+- name: Install Nagios Core, plugins, and Apache web server
+  ansible.builtin.apt:
+    name:
+      - nagios4
+      - nagios-plugins
+      - nagios-plugins-basic
+      - nagios-plugins-standard
+      - nagios-nrpe-plugin
+      - apache2
+      - apache2-utils
+    state: present
+
+- name: Create Nagios web UI htpasswd authentication user
+  ansible.builtin.command: >
+    htpasswd -b -c /etc/nagios4/htpasswd.users {{ nagios_admin_user | default('nagiosadmin') }} {{ nagios_admin_password }}
+  no_log: true
+  changed_when: true
+  notify: Reload apache2
+
+- name: Set correct permissions on htpasswd file
+  ansible.builtin.file:
+    path: /etc/nagios4/htpasswd.users
+    owner: nagios
+    group: www-data
+    mode: '0640'
+
+- name: Deploy Slack notification script
+  ansible.builtin.copy:
+    src: nagios_slack_notify.sh
+    dest: /usr/local/bin/nagios_slack_notify.sh
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Ensure Nagios conf.d directory exists
+  ansible.builtin.file:
+    path: /etc/nagios4/conf.d
+    state: directory
+    owner: nagios
+    group: nagios
+    mode: '0755'
+
+- name: Deploy Splitwise monitoring configuration
+  ansible.builtin.template:
+    src: splitwise.cfg.j2
+    dest: /etc/nagios4/conf.d/splitwise.cfg
+    owner: nagios
+    group: nagios
+    mode: '0644'
+  notify:
+    - Validate nagios configuration
+    - Restart nagios4
+
+- name: Deploy Nagios contacts configuration
+  ansible.builtin.template:
+    src: contacts.cfg.j2
+    dest: /etc/nagios4/conf.d/contacts.cfg
+    owner: nagios
+    group: nagios
+    mode: '0644'
+  notify:
+    - Validate nagios configuration
+    - Restart nagios4
+
+- name: Deploy Nagios Apache CGI Basic Auth configuration
+  ansible.builtin.template:
+    src: apache_nagios4_cgi.conf.j2
+    dest: /etc/apache2/conf-available/nagios4-cgi.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart apache2
+
+- name: Enable required Apache modules for Nagios Web UI
+  community.general.apache2_module:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - cgi
+    - authz_groupfile
+    - auth_basic
+    - authn_file
+  notify: Restart apache2
+
+- name: Enable Nagios4 Apache configuration
+  ansible.builtin.command: a2enconf nagios4-cgi
+  args:
+    creates: /etc/apache2/conf-enabled/nagios4-cgi.conf
+  notify: Restart apache2
+
+- name: Validate Nagios configuration syntax
+  ansible.builtin.command: nagios4 -v /etc/nagios4/nagios.cfg
+  changed_when: false
+
+- name: Ensure Apache2 web server is running and enabled
+  ansible.builtin.service:
+    name: apache2
+    state: started
+    enabled: true
+
+- name: Ensure Nagios4 daemon is running and enabled
+  ansible.builtin.service:
+    name: nagios4
+    state: started
+    enabled: true

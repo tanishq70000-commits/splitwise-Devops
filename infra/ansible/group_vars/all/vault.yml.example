@@ -1,0 +1,12 @@
+---
+# Example Vault configuration file.
+# 1. Copy this file to infra/ansible/group_vars/all/vault.yml:
+#    cp infra/ansible/group_vars/all/vault.yml.example infra/ansible/group_vars/all/vault.yml
+# 2. Fill in your real database connection string from Neon, JWT secret, and Nagios admin password.
+# 3. Encrypt it with ansible-vault:
+#    ansible-vault encrypt infra/ansible/group_vars/all/vault.yml
+
+vault_database_url: "postgresql://neondb_owner:npg_sample123@ep-cool-sample.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
+vault_jwt_secret: "prod-super-secure-splitwise-jwt-secret-key-32chars"
+vault_django_secret_key: "django-insecure-prod-splitwise-key-change-in-production"
+vault_nagios_admin_password: "NagiosSecurePassword2026!"

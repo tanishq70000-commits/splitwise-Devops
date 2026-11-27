@@ -1,0 +1,123 @@
+---
+- name: Create splitwise system group
+  ansible.builtin.group:
+    name: "{{ app_group }}"
+    state: present
+    system: true
+
+- name: Create splitwise system user
+  ansible.builtin.user:
+    name: "{{ app_user }}"
+    group: "{{ app_group }}"
+    home: "/home/{{ app_user }}"
+    shell: /bin/bash
+    create_home: true
+    system: true
+    state: present
+
+- name: Create configuration directory /etc/splitwise
+  ansible.builtin.file:
+    path: /etc/splitwise
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0750'
+
+- name: Create application root directory
+  ansible.builtin.file:
+    path: "{{ app_root_dir }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+
+- name: Clone application repository from git (if repo_url is set)
+  ansible.builtin.git:
+    repo: "{{ repo_url }}"
+    dest: "{{ app_root_dir }}"
+    version: main
+    force: true
+  when: repo_url is defined and repo_url != ""
+  notify: Restart splitwise-node
+
+- name: Copy node-api from local monorepo (when repo_url is not set)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../../node-api"
+    dest: "{{ app_root_dir }}/"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+  when: repo_url is not defined or repo_url == ""
+  notify: Restart splitwise-node
+
+- name: Ensure correct ownership on node-api directory
+  ansible.builtin.file:
+    path: "{{ app_root_dir }}/node-api"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    recurse: true
+
+- name: Deploy Node.js environment configuration file
+  ansible.builtin.template:
+    src: node.env.j2
+    dest: /etc/splitwise/node.env
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0600'
+  notify: Restart splitwise-node
+
+- name: Install Node API npm dependencies
+  ansible.builtin.command: npm ci
+  args:
+    chdir: "{{ app_root_dir }}/node-api"
+  become_user: "{{ app_user }}"
+  environment:
+    NODE_ENV: development
+
+- name: Generate Prisma 7 Client
+  ansible.builtin.command: npx prisma generate
+  args:
+    chdir: "{{ app_root_dir }}/node-api"
+  become_user: "{{ app_user }}"
+  environment:
+    DATABASE_URL: "{{ database_url }}"
+
+- name: Apply Prisma database migrations
+  ansible.builtin.command: npx prisma migrate deploy
+  args:
+    chdir: "{{ app_root_dir }}/node-api"
+  become_user: "{{ app_user }}"
+  environment:
+    DATABASE_URL: "{{ database_url }}"
+
+- name: Build TypeScript Node API
+  ansible.builtin.command: npm run build
+  args:
+    chdir: "{{ app_root_dir }}/node-api"
+  become_user: "{{ app_user }}"
+
+- name: Ensure generated Prisma client is present in dist
+  ansible.builtin.copy:
+    src: "{{ app_root_dir }}/node-api/src/generated/"
+    dest: "{{ app_root_dir }}/node-api/dist/generated/"
+    remote_src: true
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+
+- name: Deploy splitwise-node systemd service unit
+  ansible.builtin.template:
+    src: splitwise-node.service.j2
+    dest: /etc/systemd/system/splitwise-node.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart splitwise-node
+
+- name: Enable and start splitwise-node service
+  ansible.builtin.systemd:
+    name: splitwise-node
+    state: started
+    enabled: true
+    daemon_reload: true

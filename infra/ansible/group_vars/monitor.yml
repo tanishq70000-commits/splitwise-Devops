@@ -1,0 +1,5 @@
+---
+# Variables specific to the Monitor Server
+role_name: "monitor-server"
+nagios_web_port: 80
+nagios_conf_dir: "/etc/nagios4"
